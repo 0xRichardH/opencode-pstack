@@ -44,7 +44,8 @@ jobs:
       - id: summary
         run: |
           {
-            echo "Upstream comparison: https://github.com/backnotprop/pstack/compare/${OLD}...${NEW}"
+            echo "Upstream comparison: https://github.com/cursor/plugins/compare/${OLD}...${NEW}"
+            echo "Claude harness: https://github.com/cursor/plugins/tree/${NEW}/harness/pstack/claude-code"
             echo
             echo 'Changed distribution paths:'
             echo '```text'

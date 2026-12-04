@@ -4,7 +4,8 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { inventory } from './bundle.mjs'
 
-const repository = 'https://github.com/backnotprop/pstack'
+const repository = 'https://github.com/cursor/plugins'
+const path = 'harness/pstack/claude-code'
 const { values } = parseArgs({ options: { checkout: { type: 'string' }, revision: { type: 'string' } } })
 const destination = resolve('vendor/pstack')
 const lockFile = resolve('pstack.lock.json')
@@ -15,21 +16,23 @@ if (existsSync(destination) && inventory(destination).sha256 !== previous?.sha25
 const temporary = mkdtempSync(resolve('.pstack-sync-'))
 try {
   const checkout = values.checkout ? resolve(values.checkout) : join(temporary, 'upstream')
-  if (!values.checkout) execFileSync('git', ['clone', '--quiet', '--no-checkout', '--depth=1', '--branch=main', repository, checkout])
+  if (!values.checkout) execFileSync('git', ['clone', '--quiet', '--no-checkout', '--filter=blob:none', '--depth=1', '--branch=main', repository, checkout])
   const git = (...args) => execFileSync('git', ['-C', checkout, ...args], { maxBuffer: 128 * 1024 * 1024 })
   const commit = git('rev-parse', '--verify', '--end-of-options', `${values.revision ?? 'HEAD'}^{commit}`).toString().trim()
-  const entries = git('ls-tree', '-z', '--name-only', commit).toString().split('\0').filter(Boolean)
-  const paths = entries.filter(name => !['.gitignore', 'SYNC-LOG.md'].includes(name))
   const stage = join(temporary, 'snapshot')
   mkdirSync(stage)
-  execFileSync('tar', ['-xf', '-', '-C', stage], { input: git('archive', commit, '--', ...paths) })
+  execFileSync('tar', ['-xf', '-', '-C', stage], { input: git('archive', `${commit}:${path}`) })
   const { sha256, skills, agents, playbooks, automations } = inventory(stage)
   const { version } = JSON.parse(readFileSync(join(stage, 'plugin.json'), 'utf8'))
   if (typeof version !== 'string' || !version) throw new Error('Upstream plugin.json requires a version')
-  if (sha256 === previous?.sha256 && existsSync(destination)) {
+  const manifest = JSON.parse(readFileSync(join(stage, '.claude-plugin/plugin.json'), 'utf8'))
+  if (manifest.name !== 'pstack' || manifest.version !== version) {
+    throw new Error('Expected the pstack Claude manifest to match the distribution version')
+  }
+  if (sha256 === previous?.sha256 && previous.repository === repository && previous.path === path && existsSync(destination)) {
     console.log(`Shipped contents match ${previous.commit}`)
   } else {
-    const lock = { repository, commit, version, sha256 }
+    const lock = { repository, path, commit, version, sha256 }
     writeFileSync(join(temporary, 'lock.json'), `${JSON.stringify(lock, null, 2)}\n`)
     mkdirSync(resolve('vendor'), { recursive: true })
     const backup = join(temporary, 'previous')

@@ -5,12 +5,14 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import test from 'node:test'
 
-test('sync tracks content changes, keeps the accepted revision on failure and ignores bookkeeping', t => {
+test('sync imports only the official Claude harness, tracks its changes and keeps the accepted revision on failure', t => {
   const temporary = mkdtempSync(join(tmpdir(), 'pstack-sync-test-'))
   t.after(() => rmSync(temporary, { recursive: true, force: true }))
   const source = join(temporary, 'source')
   const plugin = join(temporary, 'plugin')
-  cpSync('vendor/pstack', source, { recursive: true })
+  const path = 'harness/pstack/claude-code'
+  const harness = join(source, path)
+  cpSync('vendor/pstack', harness, { recursive: true })
   mkdirSync(plugin)
   const git = (...args) => execFileSync('git', ['-C', source, ...args], { encoding: 'utf8' }).trim()
   function commit() {
@@ -22,35 +24,44 @@ test('sync tracks content changes, keeps the accepted revision on failure and ig
   const lock = () => JSON.parse(readFileSync(join(plugin, 'pstack.lock.json'), 'utf8'))
   git('init', '-q')
   const removed = 'skills/poteto-mode/playbooks/fixture.md'
-  writeFileSync(join(source, removed), 'Temporary playbook\n')
+  writeFileSync(join(harness, removed), 'Temporary playbook\n')
   const initial = commit()
   sync()
   assert.equal(lock().commit, initial)
+  assert.equal(lock().repository, 'https://github.com/cursor/plugins')
+  assert.equal(lock().path, path)
   const oldVersion = lock().version
-  writeFileSync(join(source, 'SYNC-LOG.md'), 'Daily check\n')
+  mkdirSync(join(source, 'pstack'))
+  writeFileSync(join(source, 'pstack/plugin.json'), '{"version":"999.0.0"}\n')
   commit()
   sync()
   assert.equal(lock().commit, initial)
 
   const extraSkill = 'skills/fixture/SKILL.md'
-  mkdirSync(join(source, 'skills/fixture'))
-  writeFileSync(join(source, extraSkill), '---\nname: fixture\ndescription: Fixture\n---\nHello.\n')
+  mkdirSync(join(harness, 'skills/fixture'))
+  writeFileSync(join(harness, extraSkill), '---\nname: fixture\ndescription: Fixture\n---\nHello.\n')
   const prompt = 'agents/comment-sicko.md'
-  writeFileSync(join(source, prompt), 'Changed fixture prompt\n', { flag: 'a' })
-  rmSync(join(source, removed))
+  writeFileSync(join(harness, prompt), 'Changed fixture prompt\n', { flag: 'a' })
+  rmSync(join(harness, removed))
   const changed = commit()
   sync()
   assert.equal(lock().commit, changed)
   assert.equal(lock().version, oldVersion)
   const shipped = join(plugin, 'vendor/pstack')
-  assert.deepEqual(readFileSync(join(shipped, prompt)), readFileSync(join(source, prompt)))
+  assert.deepEqual(readFileSync(join(shipped, prompt)), readFileSync(join(harness, prompt)))
+  assert.ok(!existsSync(join(shipped, 'pstack/plugin.json')))
   assert.ok(existsSync(join(shipped, extraSkill)))
   assert.ok(!existsSync(join(shipped, removed)))
   sync()
   assert.equal(lock().commit, changed)
-  writeFileSync(join(source, extraSkill), '[Missing](./missing.md)\n', { flag: 'a' })
+  writeFileSync(join(harness, extraSkill), '[Missing](./missing.md)\n', { flag: 'a' })
   commit()
   assert.throws(sync, /Broken reference.*missing\.md/)
   assert.equal(lock().commit, changed)
   assert.doesNotMatch(readFileSync(join(shipped, extraSkill), 'utf8'), /Missing/)
+  git('restore', '--source', changed, '--', path)
+  writeFileSync(join(harness, '.claude-plugin/plugin.json'), '{"name":"pstack","version":"different"}\n')
+  commit()
+  assert.throws(sync, /Claude manifest/)
+  assert.equal(lock().commit, changed)
 })

@@ -1,6 +1,6 @@
 # pstack for OpenCode
 
-Use pstack's skills and named agents in OpenCode V2. The package includes the upstream playbooks, scripts, guides and optional automation files. The parent session runs `/poteto-mode` and delegates work to `poteto-agent` or `comment-sicko` through OpenCode's `subagent` tool.
+Use the official pstack Claude harness's skills, named agents, playbooks, scripts and guides in OpenCode V2. The parent session runs `/poteto-mode` and delegates work to `poteto-agent` or `comment-sicko` through OpenCode's `subagent` tool.
 
 ## Load a local checkout
 
@@ -29,8 +29,6 @@ By default, `pstack_models` reads `~/.agents/pstack-models.md` and follows its `
 }
 ```
 
-Optional Benny setup starts at [its upstream instructions](vendor/pstack/automations/benny/FOR_AGENTS.md). It requires a target repository and the integrations named there. Installing the plugin leaves the automations dormant.
-
 ## Verify a checkout
 
 ```sh
@@ -40,12 +38,12 @@ npm test
 node scripts/inventory.mjs
 ```
 
-The inventory lists the pinned commit, content digest, public skills, agents, playbooks, automation skills and every distribution path. The package test installs an npm tarball into a temporary project and runs OpenCode against that installation. Model routing tests use a local test provider. Live GitHub, Slack, Cursor and model-provider workflows require their respective services.
+The inventory lists the pinned commit, upstream directory, content digest, public skills, agents, playbooks and every distribution path. The package test installs an npm tarball into a temporary project and runs OpenCode against that installation. Model routing tests use a local test provider. Live workflows require their respective services.
 
 ## Update the bundle
 
-`npm run sync` imports the distribution from a single commit on `backnotprop/pstack`'s `main` branch. Each changed snapshot updates [pstack.lock.json](pstack.lock.json). The importer preserves upstream bytes and executable bits. It excludes the mirror's root Git ignore file and sync log. The adapter lives under `src/`.
+`npm run sync` imports the complete `harness/pstack/claude-code` directory from one commit on the `main` branch of `cursor/plugins`. Each changed snapshot updates [pstack.lock.json](pstack.lock.json). The importer preserves upstream bytes and executable bits, including the Claude manifest. Changes elsewhere in the monorepo leave the pin in place. The OpenCode adapter lives under `src/`.
 
 In GitHub, enable Actions and the repository setting that allows Actions to create pull requests. **Sync pstack** runs daily at 04:17 UTC or on manual dispatch from the default branch. A validated update opens or refreshes the `sync/pstack` PR. Review the upstream comparison and changed paths there. If a new feature needs a host-specific behavior change, agree on that change before implementing it.
 
-[pstack mirror](https://github.com/backnotprop/pstack) · [Official pstack](https://github.com/cursor/plugins/tree/main/pstack) · [Upstream license](vendor/pstack/LICENSE)
+[Official Claude harness](https://github.com/cursor/plugins/tree/main/harness/pstack/claude-code) · [Upstream license](vendor/pstack/LICENSE)
