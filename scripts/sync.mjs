@@ -1,0 +1,49 @@
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { parseArgs } from 'node:util'
+import { inventory } from './bundle.mjs'
+
+const repository = 'https://github.com/backnotprop/pstack'
+const { values } = parseArgs({ options: { checkout: { type: 'string' }, revision: { type: 'string' } } })
+const destination = resolve('vendor/pstack')
+const lockFile = resolve('pstack.lock.json')
+const previous = existsSync(lockFile) ? JSON.parse(readFileSync(lockFile, 'utf8')) : undefined
+if (existsSync(destination) && inventory(destination).sha256 !== previous?.sha256) {
+  throw new Error('The existing vendor tree differs from pstack.lock.json. Resolve local changes before syncing.')
+}
+const temporary = mkdtempSync(resolve('.pstack-sync-'))
+try {
+  const checkout = values.checkout ? resolve(values.checkout) : join(temporary, 'upstream')
+  if (!values.checkout) execFileSync('git', ['clone', '--quiet', '--no-checkout', '--depth=1', '--branch=main', repository, checkout])
+  const git = (...args) => execFileSync('git', ['-C', checkout, ...args], { maxBuffer: 128 * 1024 * 1024 })
+  const commit = git('rev-parse', '--verify', '--end-of-options', `${values.revision ?? 'HEAD'}^{commit}`).toString().trim()
+  const entries = git('ls-tree', '-z', '--name-only', commit).toString().split('\0').filter(Boolean)
+  const paths = entries.filter(name => !['.gitignore', 'SYNC-LOG.md'].includes(name))
+  const stage = join(temporary, 'snapshot')
+  mkdirSync(stage)
+  execFileSync('tar', ['-xf', '-', '-C', stage], { input: git('archive', commit, '--', ...paths) })
+  const { sha256, skills, agents, playbooks, automations } = inventory(stage)
+  const { version } = JSON.parse(readFileSync(join(stage, 'plugin.json'), 'utf8'))
+  if (typeof version !== 'string' || !version) throw new Error('Upstream plugin.json requires a version')
+  if (sha256 === previous?.sha256 && existsSync(destination)) {
+    console.log(`Shipped contents match ${previous.commit}`)
+  } else {
+    const lock = { repository, commit, version, sha256 }
+    writeFileSync(join(temporary, 'lock.json'), `${JSON.stringify(lock, null, 2)}\n`)
+    mkdirSync(resolve('vendor'), { recursive: true })
+    const backup = join(temporary, 'previous')
+    if (existsSync(destination)) renameSync(destination, backup)
+    try {
+      renameSync(stage, destination)
+      renameSync(join(temporary, 'lock.json'), lockFile)
+    } catch (error) {
+      if (existsSync(destination)) renameSync(destination, stage)
+      if (existsSync(backup)) renameSync(backup, destination)
+      throw error
+    }
+    console.log(`Imported ${version} at ${commit}: ${skills.length} skills, ${agents.length} agents, ${playbooks.length} playbooks, ${automations.length} opt-in automation skills`)
+  }
+} finally {
+  rmSync(temporary, { recursive: true, force: true })
+}
