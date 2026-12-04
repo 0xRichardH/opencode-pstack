@@ -1,0 +1,28 @@
+{
+  "name": "opencode-pstack",
+  "version": "0.1.0",
+  "description": "Native OpenCode plugin for the pinned pstack bundle",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "vendor/pstack",
+    "pstack.lock.json"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "sync": "node scripts/sync.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@opencode/plugin": "2.4.4",
+    "yaml": "2.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3"
+  }
+}
