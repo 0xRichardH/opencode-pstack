@@ -15,7 +15,7 @@ Use OpenCode 2.4.4 and Node.js 22.18 or newer. Run `npm ci` in this repository. 
 
 Open the project and invoke `/poteto-mode`. Use `/setup-pstack` to select models for your installation. The `model` on a native subagent call is a chat model ID in `provider/model#variant` form. Configure roles for models available in your provider's catalog. The agent receives the installed skill path so it can open the worker instructions and linked resources.
 
-By default, `pstack_models` reads `~/.agents/pstack-models.md` and follows its `read <path>` pointer or symbolic link. To supply your own paths, use the object form of a plugin entry. `modelSettingsPath` selects the role settings, `modelRoutingPath` selects the operator's routing instructions, and `mirrorPath` identifies an existing unpacked mirror whose skills the packaged version can replace. Paths can be absolute, project-relative, or begin with `~/`.
+By default, `pstack_models` reads `~/.agents/pstack-models.md` and follows its `read <path>` pointer or symbolic link. To supply your own paths, use the object form of a plugin entry. `modelSettingsPath` selects the role settings and `modelRoutingPath` selects the operator's routing instructions. Paths can be absolute, project-relative, or begin with `~/`.
 
 ```jsonc
 {

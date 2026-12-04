@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url"
 import { Skill } from "@opencode/plugin"
 import { isMap, parseDocument } from "yaml"
 
-export const bundleRoot = fileURLToPath(new URL("../vendor/pstack/", import.meta.url))
+const bundleRoot = fileURLToPath(new URL("../vendor/pstack/", import.meta.url))
 export const potetoDirectory = join(bundleRoot, "skills", "poteto-mode")
 
 export const readMarkdown = async (path: string) => {

@@ -1,7 +1,7 @@
 import { homedir } from "node:os"
-import { join, relative, resolve } from "node:path"
+import { join } from "node:path"
 import { Agent, Plugin } from "@opencode/plugin"
-import { bundleRoot, loadBundle } from "./bundle.ts"
+import { loadBundle } from "./bundle.ts"
 import { adaptAgent, adaptSkill } from "./host-guide.ts"
 import { bundledRoleDefaults, optionPath, registerModelSettings, resolveSelection } from "./model-settings.ts"
 
@@ -12,8 +12,6 @@ export default Plugin.define({
     const settingsPath = optionPath(ctx.options.modelSettingsPath, "modelSettingsPath", directory)
       ?? join(homedir(), ".agents", "pstack-models.md")
     const routingPath = optionPath(ctx.options.modelRoutingPath, "modelRoutingPath", directory)
-    const mirrorPath = optionPath(ctx.options.mirrorPath, "mirrorPath", directory)
-      ?? join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "opencode", "skills", "pstack-mirror")
     const { skills, agents } = await loadBundle()
     const setupSkill = skills.find(({ skill }) => skill.id === "setup-pstack")
     if (!setupSkill) throw new Error("Missing setup-pstack/SKILL.md in the packaged pstack bundle")
@@ -21,7 +19,6 @@ export default Plugin.define({
     const bundledSkills = skills.map(({ skill, userInvocable }) => ({
       skill: { ...skill, content: adaptSkill(skill.id, skill.content) },
       userInvocable,
-      mirrorFile: resolve(mirrorPath, relative(bundleRoot, skill.path)),
     }))
     const bundledAgents = new Map(agents.map((agent) => [agent.id, {
       ...agent,
@@ -35,9 +32,9 @@ export default Plugin.define({
     }
 
     await ctx.skill.transform((editor) => {
-      for (const { skill, mirrorFile } of bundledSkills) {
+      for (const { skill } of bundledSkills) {
         const existing = editor.get(skill.id)
-        if (existing && existing.path !== skill.path && existing.path !== mirrorFile) {
+        if (existing && existing.path !== skill.path) {
           warn(`Skill ID ${skill.id} already exists at ${existing.path}. The existing skill takes precedence over ${skill.path}.`)
           continue
         }
@@ -123,7 +120,6 @@ export default Plugin.define({
     })
 
     const controller = new AbortController()
-    let mirrorOverlay: Awaited<ReturnType<typeof ctx.skill.transform>> | undefined
     const updates = ctx.event.subscribe({
       types: ["plugin.updated", "skill.updated", "agent.updated"],
       signal: controller.signal,
@@ -132,15 +128,6 @@ export default Plugin.define({
       for await (const event of updates) {
         if (!(await ctx.plugin.list()).data.some(({ id, state }) => id === "opencode-pstack" && state.status === "active")) continue
         if (event.type === "plugin.updated" || event.type === "skill.updated") {
-          const paths = new Map<string, string>((await ctx.skill.list()).data.map(({ id, path }) => [id, path]))
-          if (bundledSkills.some(({ skill, mirrorFile }) => paths.get(skill.id) === mirrorFile)) {
-            await mirrorOverlay?.dispose()
-            mirrorOverlay = await ctx.skill.transform((editor) => {
-              for (const { skill, mirrorFile } of bundledSkills) {
-                if (editor.get(skill.id)?.path === mirrorFile) editor.add(skill)
-              }
-            })
-          }
           const next = new Map<string, string>((await ctx.skill.list()).data.map(({ id, path }) => [id, path]))
           let changed = false
           for (const { skill } of bundledSkills) {
