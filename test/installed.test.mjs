@@ -98,6 +98,14 @@ test('packed plugin preserves the pinned distribution and loads every public ski
     assert.equal(agents.find(agent => agent.id === name)?.mode, 'subagent', `Missing agent ${name}`)
   }
   const skills = await api(`/api/skill?${location}`)
+  const presented = name => skills.find(skill => skill.id === name)?.content
+  assert.match(presented('setup-pstack'), /pstack_models.*without a role/)
+  assert.match(presented('setup-pstack'), /Preserve existing rule frontmatter and pointer files/)
+  assert.match(presented('teach'), /\/<name>.*skill picker/)
+  assert.match(presented('recall'), /GET \/api\/session\/\{sessionID\}\/message/)
+  assert.match(presented('arena'), /subagent\.model/)
+  assert.match(presented('arena'), /sessionID.*GET \/api\/session\/\{sessionID\}\/message/)
+  assert.match(presented('create-verification-skill'), /\.opencode\/skills\//)
   const commands = await api(`/api/command?${location}`)
   const { id } = await api('/api/session', { location: { directory: project } })
   const commandSession = await api('/api/session', { location: { directory: project } })
@@ -107,6 +115,11 @@ test('packed plugin preserves the pinned distribution and loads every public ski
     const skill = skills.find(item => item.id === name)
     assert.equal(skill?.path, join(bundle, path), `Wrong source for ${name}`)
     const source = readFileSync(skill.path, 'utf8')
+    const claudeWrapper = 'In Claude Code, read [the Claude Code adapter]'
+    if (source.includes(claudeWrapper)) {
+      assert.match(skill.content, /^## OpenCode harness guide/m, name)
+      assert.ok(!skill.content.includes(claudeWrapper), name)
+    }
     const frontmatter = parse(source.split(/^---\s*$/m)[1])
     assert.equal(skill.autoinvoke !== false, !frontmatter['disable-model-invocation'], name)
     if (frontmatter['user-invocable'] !== false) {
