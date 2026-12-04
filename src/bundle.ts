@@ -5,7 +5,9 @@ import { Skill } from "@opencode/plugin"
 import { isMap, parseDocument } from "yaml"
 
 const bundleRoot = fileURLToPath(new URL("../vendor/pstack/", import.meta.url))
-export const potetoDirectory = join(bundleRoot, "skills", "poteto-mode")
+export const skillsDirectory = join(bundleRoot, "skills")
+export const potetoDirectory = join(skillsDirectory, "poteto-mode")
+export const potetoWorkerPath = join(potetoDirectory, "worker.md")
 
 export const readMarkdown = async (path: string) => {
   const source = await readFile(path, "utf8")
@@ -36,13 +38,12 @@ export const readMarkdown = async (path: string) => {
 }
 
 export const loadBundle = async () => {
-  const skillsRoot = join(bundleRoot, "skills")
   const agentsRoot = join(bundleRoot, "agents")
   const [skillFiles, agentFiles] = await Promise.all([
-    readdir(skillsRoot, { recursive: true, withFileTypes: true }),
+    readdir(skillsDirectory, { recursive: true, withFileTypes: true }),
     readdir(agentsRoot, { withFileTypes: true }),
   ])
-  const skillPaths = skillFiles.filter((file) => file.isFile() && file.name === "SKILL.md" && dirname(file.parentPath) === skillsRoot)
+  const skillPaths = skillFiles.filter((file) => file.isFile() && file.name === "SKILL.md" && dirname(file.parentPath) === skillsDirectory)
     .map((file) => join(file.parentPath, file.name)).sort()
   const agentPaths = agentFiles.filter((file) => file.isFile() && file.name.endsWith(".md"))
     .map((file) => join(agentsRoot, file.name)).sort()
