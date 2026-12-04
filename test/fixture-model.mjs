@@ -3,10 +3,12 @@ import { createServer } from 'node:http'
 
 export async function fixtureModel() {
   const pending = new Map()
+  const systemPrompts = new Map()
   const server = createServer(async (request, response) => {
     const chunks = []
     for await (const chunk of request) chunks.push(chunk)
     const input = JSON.parse(Buffer.concat(chunks).toString())
+    if (input.messages) systemPrompts.set(input.model, input.messages.filter(message => ['system', 'developer'].includes(message.role)).map(message => message.content))
     const messages = JSON.stringify(input.messages)
     const command = [...pending.keys()].find(marker => messages.includes(marker))
     const canDelegate = input.tools?.some(tool => tool.function?.name === 'subagent')
@@ -36,6 +38,7 @@ export async function fixtureModel() {
   await once(server, 'listening')
   return {
     pending,
+    systemPrompts,
     baseURL: `http://127.0.0.1:${server.address().port}/v1`,
     close: () => { server.closeAllConnections(); server.close() },
   }

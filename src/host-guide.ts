@@ -1,8 +1,7 @@
 import { join } from "node:path"
 import { potetoDirectory } from "./bundle.ts"
 
-export const potetoSkillPath = join(potetoDirectory, "SKILL.md")
-export const potetoWorkerPath = join(potetoDirectory, "worker.md")
+const potetoWorkerPath = join(potetoDirectory, "worker.md")
 
 const skillsDirectory = join(potetoDirectory, "..")
 const claudeWrapper = /^In Claude Code, read \[the Claude Code adapter\]\(\.\.\/\.\.\/docs\/harness\/claude-code\.md\)[^\r\n]*\r?\n(?:\r?\n)?/m
@@ -15,7 +14,7 @@ const invocation = `### Skill invocation
 const delegation = `### Delegation
 
 - Stay in the current session when running /poteto-mode. In native OpenCode 2.4.4, translate Cursor \`Task\` or the old OpenCode \`task\` to \`subagent\`, and \`subagent_type\` to \`agent\`. Map \`generalPurpose\` to \`general\`. The packaged \`poteto-agent\` and \`comment-sicko\` keep their IDs. Give Comment Sicko the caller's scope and check its report and diff.
-- Start pstack kickoffs with \`Read ${potetoWorkerPath} before anything else.\` followed by \`Read ${potetoSkillPath} in full.\` when the delegate needs poteto-mode. Put file attachments in the prompt as paths, along with the task, scope, and verification.
+- Start pstack kickoffs with \`Read ${potetoWorkerPath} before anything else.\` The named poteto-agent receives this OpenCode edition of poteto-mode in its system instructions. If a workflow selects a general agent that needs the mode, pass the adapted instructions from this session with its brief. Put file attachments in the prompt as paths, along with the task, scope, and verification.
 - Native children run in the background without a \`run_in_background\` field. Use the idle reports for results. Where the workflow calls for a child transcript, use its returned \`sessionID\` and confirm its parent and workspace before reading the paginated \`GET /api/session/{sessionID}/message\` endpoint or the host equivalent. Continue a child only where the workflow calls for resuming it. Use the same \`sessionID\` and preserve its model on same-agent follow-ups unless the user requests a change.
 - A plain native child starts in the parent's checkout. Map \`environment: "cloud"\` to the active host's worktree delegation and pass the requested base through that workflow when the skill sets \`cloud_base_branch\`. In T3 Code, use its prescribed \`delegate_task\` with worktree isolation or other host-managed settings. Enforce \`readonly\` through host permissions. Native OpenCode's Explore agent has different instructions and permissions from a general read-only delegate. If a required permission, isolated checkout, or operation on a Cursor cloud agent itself is unavailable, report the gap and honor the workflow's dependency on it.`
 
@@ -60,7 +59,20 @@ const routines = `### Cursor Automations
 The routine, webhook wake, and sender-key workflow requires Cursor Automations. Use its tools when the active host exposes them. If they are unavailable, identify the blocked steps and their required outputs, including the routine URL or key. A generic OpenCode session or scheduler supplies neither.`
 
 export function adaptSkill(id: string, body: string) {
-  const content = body.replace(claudeWrapper, "")
+  let content = body.replace(claudeWrapper, "")
+  if (id === "setup-pstack") {
+    content = content
+      .replaceAll("`~/.cursor/rules/pstack-models.mdc`", "the `settingsPath` returned by `pstack_models`")
+      .replace(", an always-applied rule that sets", ", the settings file that sets")
+      .replace("with `alwaysApply: true`, the `# defaults: 3` line", "with the existing frontmatter (if present), the `# defaults: 3` line")
+      .replace(/^---\r?\ndescription: pstack per-role model choices[^\n]*\nalwaysApply: true\r?\n---\r?\n/m, "")
+  }
+  if (id === "poteto-mode") {
+    content = content
+      .replace(/^Bundled skills live at .*$/m, `Bundled playbooks and scripts resolve from ${potetoDirectory}. Each leaf skill lives under ${skillsDirectory}/<name>/SKILL.md.`)
+      .replace(", plus this file's absolute path for a `poteto-agent`", "")
+      .replaceAll("`~/.cursor/rules/pstack-models.mdc`", "the settings file resolved by `pstack_models`")
+  }
   const sections: string[] = []
   if (routedSkills.has(id) || /\bsubagent_type\b|\btask\s*\(OpenCode\)|\bTask\s+tool\b/.test(body)) sections.push(delegation)
   if (id !== "setup-pstack" && (routedSkills.has(id) || /pstack-models\.(?:mdc|md)\b/.test(body))) sections.push(models)
@@ -74,7 +86,8 @@ export function adaptSkill(id: string, body: string) {
   return ["## OpenCode harness guide", "Apply these native mappings to the bundled workflow and its referenced files.", invocation, ...sections, content].join("\n\n")
 }
 
-export function adaptAgent(id: string, body: string) {
+export function adaptAgent(id: string, body: string, mode: string) {
   if (id !== "poteto-agent") return body
-  return `## OpenCode bundle\n\nRead ${potetoWorkerPath} before anything else. Read ${potetoSkillPath} in full before starting the task. These are the packaged worker instructions and mode for this agent. Use these paths for the upstream prompt below when a parent supplies no bundle paths.\n\n${invocation}\n\n${body}`
+  const instructions = body.replace(/Read the `poteto-mode` skill's `SKILL\.md` in full before doing any work,[\s\S]*?stop and tell your parent\./, `Read ${potetoWorkerPath} before anything else and apply the complete OpenCode mode below, including its Principles section.`)
+  return `${instructions}\n\n${mode}`
 }

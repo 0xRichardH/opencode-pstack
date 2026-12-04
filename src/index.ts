@@ -20,9 +20,14 @@ export default Plugin.define({
       skill: { ...skill, content: adaptSkill(skill.id, skill.content) },
       userInvocable,
     }))
+    const mode = bundledSkills.find(({ skill }) => skill.id === "poteto-mode")
+    if (!mode) throw new Error("Missing poteto-mode in the packaged pstack bundle")
     const bundledAgents = new Map(agents.map((agent) => [agent.id, {
       ...agent,
-      content: adaptAgent(agent.id, agent.content),
+      description: agent.id === "poteto-agent"
+        ? agent.description.replace("Reads the `poteto-mode` skill's `SKILL.md` in full", "Applies the complete OpenCode poteto-mode instructions supplied to the child")
+        : agent.description,
+      content: adaptAgent(agent.id, agent.content, mode.skill.content),
     }]))
     const warned = new Set<string>()
     const warn = (message: string) => {

@@ -99,6 +99,12 @@ test('packed plugin preserves the pinned distribution and loads every public ski
   }
   const skills = await api(`/api/skill?${location}`)
   const presented = name => skills.find(skill => skill.id === name)?.content
+  const worker = agents.find(agent => agent.id === 'poteto-agent')
+  assert.doesNotMatch(worker.description, /Reads .*SKILL\.md/)
+  assert.doesNotMatch(presented('setup-pstack'), /\.cursor\/rules\/|alwaysApply: true/)
+  assert.ok(worker.system.includes(presented('poteto-mode')))
+  assert.doesNotMatch(worker.system, /~\/\.cursor\/plugins\/|In Claude Code, read|Read [^\n]+\/poteto-mode\/SKILL\.md in full/)
+  assert.ok(worker.system.includes(join(bundle, 'skills/poteto-mode/worker.md')))
   assert.match(presented('setup-pstack'), /pstack_models.*without a role/)
   assert.match(presented('setup-pstack'), /Preserve existing rule frontmatter and pointer files/)
   assert.match(presented('teach'), /\/<name>.*skill picker/)
@@ -173,6 +179,11 @@ test('packed plugin preserves the pinned distribution and loads every public ski
   assert.ok(spawned.every(child => child.agent === call.agent && child.parentID === parent.id))
   await launch('PSTACK_CONTINUE', [{ ...call, sessionID: spawned[0].id }])
   assert.equal((await children()).length, 2)
+  for (const model of ['first', 'second']) {
+    const instructions = JSON.stringify(fixture.systemPrompts.get(model))
+    assert.ok(instructions.includes(JSON.stringify(presented('poteto-mode')).slice(1, -1)), model)
+    assert.doesNotMatch(instructions, /~\/\.cursor\/plugins\/|In Claude Code, read/)
+  }
   const invalid = await launch('PSTACK_INVALID', [{ ...call, model: 'fixture/first#missing' }])
   assert.match(JSON.stringify(invalid[0].state), /variant.*missing/i)
   assert.equal((await children()).length, 2)
