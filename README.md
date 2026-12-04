@@ -2,30 +2,44 @@
 
 Use the official pstack Claude harness's skills, named agents, playbooks, scripts and guides in OpenCode V2. The parent session runs `/poteto-mode` and delegates work to `poteto-agent` or `comment-sicko` through OpenCode's `subagent` tool.
 
-## Load a local checkout
+## Install from GitHub
 
-Use OpenCode 2.4.4 and Node.js 22.18 or newer. Run `npm ci` in this repository. Add the absolute path to the checkout to `plugins` in your project's `opencode.jsonc`.
+With OpenCode 2.4.4, install the plugin in your global configuration with this command.
 
-```jsonc
-{
-  "$schema": "https://opencode.ai/config.json",
-  "plugins": ["/absolute/path/to/opencode-pstack"]
-}
+```sh
+opencode plugin add github:0xRichardH/opencode-pstack
 ```
 
-Open the project and invoke `/poteto-mode`. Use `/setup-pstack` to select models for your installation. The `model` on a native subagent call is a chat model ID in `provider/model#variant` form. Configure roles for models available in your provider's catalog. The child receives the same adapted mode as the parent, plus the path to the bundled worker instructions and resources.
+Open your project in OpenCode, run `/setup-pstack` to select models, then invoke `/poteto-mode`.
+
+The command above keeps the revision it installs. To follow the `main` branch, use `opencode plugin add 'github:0xRichardH/opencode-pstack#main'` when installing. [OpenCode plugin updates](https://opencode.ai/docs/plugins)
+
+## Configure model routing
+
+The `model` on a native subagent call is a chat model ID in `provider/model#variant` form. Configure roles for models available in your provider's catalog. The child receives the same adapted mode as the parent, plus the path to the bundled worker instructions and resources.
 
 By default, `pstack_models` reads `~/.agents/pstack-models.md` and follows its `read <path>` pointer or symbolic link. To supply your own paths, use the object form of a plugin entry. `modelSettingsPath` selects the role settings and `modelRoutingPath` selects the operator's routing instructions. Paths can be absolute, project-relative, or begin with `~/`.
 
 ```jsonc
 {
   "plugins": [{
-    "package": "/absolute/path/to/opencode-pstack",
+    "package": "github:0xRichardH/opencode-pstack",
     "options": {
       "modelSettingsPath": "~/.agents/pstack-models.md",
       "modelRoutingPath": "~/dotfiles/grok/.grok/rules/subagent-model-routing.md"
     }
   }]
+}
+```
+
+## Load a local checkout
+
+For development, use OpenCode 2.4.4 and Node.js 22.18 or newer. Run `npm ci` in the checkout and add its absolute path to `plugins` in your project's `opencode.jsonc`.
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["/absolute/path/to/opencode-pstack"]
 }
 ```
 
