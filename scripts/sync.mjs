@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { inventory } from './bundle.mjs'
@@ -33,16 +33,39 @@ try {
     console.log(`Shipped contents match ${previous.commit}`)
   } else {
     const lock = { repository, path, commit, version, sha256 }
-    writeFileSync(join(temporary, 'lock.json'), `${JSON.stringify(lock, null, 2)}\n`)
+    const packageFile = resolve('package.json')
+    const npmLockFile = resolve('package-lock.json')
+    const packageManifest = JSON.parse(readFileSync(packageFile, 'utf8'))
+    const npmLock = JSON.parse(readFileSync(npmLockFile, 'utf8'))
+    const metadata = new Map([
+      [packageFile, { ...packageManifest, version }],
+      [npmLockFile, { ...npmLock, version, packages: { ...npmLock.packages, '': { ...npmLock.packages[''], version } } }],
+      [lockFile, lock],
+    ])
+    const stagedMetadata = [...metadata].map(([file, value], index) => {
+      const staged = join(temporary, `metadata-${index}`)
+      const original = existsSync(file) ? join(temporary, `original-${index}`) : undefined
+      if (original) copyFileSync(file, original)
+      writeFileSync(staged, `${JSON.stringify(value, null, 2)}\n`)
+      return { file, staged, original }
+    })
     mkdirSync(resolve('vendor'), { recursive: true })
     const backup = join(temporary, 'previous')
+    const replacedMetadata = []
     if (existsSync(destination)) renameSync(destination, backup)
     try {
       renameSync(stage, destination)
-      renameSync(join(temporary, 'lock.json'), lockFile)
+      for (const entry of stagedMetadata) {
+        renameSync(entry.staged, entry.file)
+        replacedMetadata.push(entry)
+      }
     } catch (error) {
       if (existsSync(destination)) renameSync(destination, stage)
       if (existsSync(backup)) renameSync(backup, destination)
+      for (const { file, original } of replacedMetadata.reverse()) {
+        if (original) renameSync(original, file)
+        else rmSync(file)
+      }
       throw error
     }
     console.log(`Imported ${version} at ${commit}: ${skills.length} skills, ${agents.length} agents, ${playbooks.length} playbooks, ${automations.length} opt-in automation skills`)

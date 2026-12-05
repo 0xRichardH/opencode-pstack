@@ -56,7 +56,7 @@ The inventory lists the pinned commit, upstream directory, content digest, publi
 
 ## Update the bundle
 
-`npm run sync` imports the complete `harness/pstack/claude-code` directory from one commit on the `main` branch of `cursor/plugins`. Each changed snapshot updates [pstack.lock.json](pstack.lock.json). The importer preserves upstream bytes and executable bits, including the Claude manifest. Changes elsewhere in the monorepo leave the pin in place. The OpenCode adapter lives under `src/`.
+`npm run sync` imports the complete `harness/pstack/claude-code` directory from one commit on the `main` branch of `cursor/plugins`. Each changed snapshot updates [pstack.lock.json](pstack.lock.json) and sets the OpenCode package version in `package.json` and `package-lock.json` to the upstream version. The importer preserves upstream bytes and executable bits, including the Claude manifest. Changes elsewhere in the monorepo leave the pin in place. The OpenCode adapter lives under `src/`.
 
 ### Daily local sync
 

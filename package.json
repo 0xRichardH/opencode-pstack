@@ -1,6 +1,6 @@
 {
   "name": "opencode-pstack",
-  "version": "0.1.0",
+  "version": "0.15.51",
   "description": "Native OpenCode plugin for the pinned pstack bundle",
   "license": "MIT",
   "type": "module",
